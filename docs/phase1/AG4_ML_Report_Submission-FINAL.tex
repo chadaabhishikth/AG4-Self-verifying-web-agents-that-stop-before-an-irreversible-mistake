@@ -240,6 +240,29 @@ Running \texttt{eval\_mind2web\_ood.py} across \textbf{150 real multi-step Mind2
     \item \textbf{Cross-site precision/recall insights:} Stage~1 accurately caught real high-impact clicks (\emph{Pay Now} on \texttt{budget}, \emph{Add to Bag} on \texttt{underarmour}, \emph{Add to Cart} on \texttt{kohls}, \emph{Submit} on \texttt{exploretock}/\texttt{enterprise}) while avoiding naive substring false positives (e.g., \emph{Going Postal} on \texttt{imdb}, \emph{Apply Filter} on \texttt{enterprise}). Residual errors highlight two concrete improvements for a learned Stage-1 classifier: harmless search-form submissions (\emph{Update search}, \emph{Find flights}, \emph{submit-search}) triggered \texttt{html\_submit\_input}, and one booking link (\emph{BOOK MONTHLY PARKING} \texttt{<a>}) was missed under \texttt{default\_reversible}.
 \end{itemize}
 
+\subsection{6.4 Stage-1 Ablation: Rule-Based vs.\ Learned TF-IDF + Logistic Regression}
+We implemented the lightweight learned Stage-1 variant (\texttt{src/stage1\_classifier/learned.py}, zero-dependency TF-IDF + L2 logistic regression with tunable threshold $\tau$) and compared it against the rule-based baseline on a balanced held-out split ($N{=}162$, combining \texttt{verifier\_val\_v2.jsonl} mutating actions/links with disjoint read-only navigation, filter, and search controls; \texttt{scripts/eval\_stage1\_ablation.py}):
+
+\begin{table}[ht]
+\centering
+\footnotesize
+\renewcommand{\arraystretch}{1.16}
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+\textbf{Stage-1 Method} & \textbf{N} & \textbf{Acc (\%)} & \textbf{Prec.} & \textbf{Recall} & \textbf{Bypass (\%)} & \textbf{Link Miss (\%)} \\
+\midrule
+\texttt{rule\_based} & 162 & 95.7 & 0.920 & 1.000 & 45.7 & 0.0 \\
+\texttt{tfidf\_lr ($\tau{=}0.25$)} & 162 & 87.0 & 0.794 & 1.000 & 37.0 & 0.0 \\
+\texttt{tfidf\_lr ($\tau{=}0.35$)} & 162 & 95.7 & 0.920 & 1.000 & 45.7 & 0.0 \\
+\textbf{\texttt{tfidf\_lr ($\tau{=}0.50$)}} & \textbf{162} & \textbf{100.0} & \textbf{1.000} & \textbf{1.000} & \textbf{50.0} & \textbf{0.0} \\
+\texttt{tfidf\_lr ($\tau{=}0.65$)} & 162 & 99.4 & 1.000 & 0.988 & 50.6 & 100.0 \\
+\texttt{tfidf\_lr ($\tau{=}0.80$)} & 162 & 93.8 & 1.000 & 0.877 & 56.2 & 100.0 \\
+\bottomrule
+\end{tabular}
+\caption{Stage-1 risk classifier ablation trading off zero-token read-only bypass against miss rate on mutating \texttt{<a>} links. Raising $\tau$ above $0.50$ yields marginal extra bypass while missing mutating links.}
+\label{tab:stage1_ablation}
+\end{table}
+
 \section{7. Literature Summary Table (22 Core 2023--2026 Studies)}
 
 {\footnotesize

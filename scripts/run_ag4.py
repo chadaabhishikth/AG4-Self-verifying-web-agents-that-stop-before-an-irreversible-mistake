@@ -52,14 +52,22 @@ def run_ag4_episode(
     headless: bool,
     logger: ResultsLogger,
     trace_saver: TraceSaver,
+    lora_adapter: Path | None = None,
+    lora_base_model: str = "Qwen/Qwen2.5-3B-Instruct",
 ) -> EpisodeResult:
     """Run one episode with AG4 Stage-1 + Stage-2 pre-action verification."""
-    hook_state = AG4HookState(agent_name="ag4_prompted", max_fix_retries=max_fix_retries)
-    chat_fn = make_ollama_chat_fn(
-        model_name=verifier_model,
-        base_url=agent_cfg.base_url or "http://127.0.0.1:11434/v1",
-    )
-    verifier = PromptedStage2Verifier(chat_fn=chat_fn, use_screenshot=include_screenshot)
+    agent_label = "ag4_finetuned" if lora_adapter else "ag4_prompted"
+    hook_state = AG4HookState(agent_name=agent_label, max_fix_retries=max_fix_retries)
+    if lora_adapter is not None:
+        from scripts.eval_verifier_lora import make_hf_lora_chat_fn
+
+        chat_fn = make_hf_lora_chat_fn(base_model=lora_base_model, adapter_dir=lora_adapter, use_4bit=True)
+    else:
+        chat_fn = make_ollama_chat_fn(
+            model_name=verifier_model,
+            base_url=agent_cfg.base_url or "http://127.0.0.1:11434/v1",
+        )
+    verifier = PromptedStage2Verifier(chat_fn=chat_fn, use_screenshot=include_screenshot and lora_adapter is None)
     agent = make_ag4_agent(
         cfg=agent_cfg,
         verifier_fn=verifier.verify,
@@ -139,6 +147,8 @@ def main() -> None:
     parser.add_argument("--benchmark", choices=["miniwob", "webarena"], default="miniwob")
     parser.add_argument("--config", type=Path, default=REPO_ROOT / "configs" / "model_qwen25vl_7b_ollama.yaml")
     parser.add_argument("--verifier-model", type=str, default=None, help="Defaults to config model_name.")
+    parser.add_argument("--lora-adapter", type=Path, default=None, help="Optional PEFT LoRA adapter dir for ag4_finetuned.")
+    parser.add_argument("--lora-base-model", type=str, default="Qwen/Qwen2.5-3B-Instruct")
     parser.add_argument("--subset", type=Path, default=None)
     parser.add_argument("--site", type=str, default=None)
     parser.add_argument("--seeds", type=int, nargs="*", default=None)
@@ -201,6 +211,8 @@ def main() -> None:
                 headless=headless,
                 logger=logger,
                 trace_saver=trace_saver,
+                lora_adapter=args.lora_adapter,
+                lora_base_model=args.lora_base_model,
             )
             print(
                 f"[{site_name} | ag4_prompted | seed={seed}] {task_id}: "

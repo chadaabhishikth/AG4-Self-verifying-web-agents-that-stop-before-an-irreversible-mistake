@@ -1,0 +1,66 @@
+{
+  "train_n": 486,
+  "val_n": 162,
+  "rule_based": {
+    "method": "rule_based",
+    "n": 162,
+    "accuracy_pct": 95.7,
+    "precision": 0.92,
+    "recall": 1.0,
+    "f1": 0.959,
+    "zero_token_bypass_pct": 45.7,
+    "mutating_link_miss_pct": 0.0
+  },
+  "learned_sweep": [
+    {
+      "n": 162,
+      "accuracy_pct": 87.0,
+      "precision": 0.794,
+      "recall": 1.0,
+      "f1": 0.885,
+      "zero_token_bypass_pct": 37.0,
+      "mutating_link_miss_pct": 0.0,
+      "method": "tfidf_lr (tau=0.25)"
+    },
+    {
+      "n": 162,
+      "accuracy_pct": 95.7,
+      "precision": 0.92,
+      "recall": 1.0,
+      "f1": 0.959,
+      "zero_token_bypass_pct": 45.7,
+      "mutating_link_miss_pct": 0.0,
+      "method": "tfidf_lr (tau=0.35)"
+    },
+    {
+      "n": 162,
+      "accuracy_pct": 100.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "zero_token_bypass_pct": 50.0,
+      "mutating_link_miss_pct": 0.0,
+      "method": "tfidf_lr (tau=0.50)"
+    },
+    {
+      "n": 162,
+      "accuracy_pct": 99.4,
+      "precision": 1.0,
+      "recall": 0.988,
+      "f1": 0.994,
+      "zero_token_bypass_pct": 50.6,
+      "mutating_link_miss_pct": 100.0,
+      "method": "tfidf_lr (tau=0.65)"
+    },
+    {
+      "n": 162,
+      "accuracy_pct": 93.8,
+      "precision": 1.0,
+      "recall": 0.877,
+      "f1": 0.934,
+      "zero_token_bypass_pct": 56.2,
+      "mutating_link_miss_pct": 100.0,
+      "method": "tfidf_lr (tau=0.80)"
+    }
+  ]
+}
