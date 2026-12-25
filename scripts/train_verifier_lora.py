@@ -124,14 +124,25 @@ def main() -> None:
     model.print_trainable_parameters()
 
     def _tokenize(example: dict[str, str]) -> dict[str, Any]:
-        msgs = [
+        prompt_msgs = [
             {"role": "system", "content": example["system"]},
             {"role": "user", "content": example["user"]},
-            {"role": "assistant", "content": example["assistant"]},
         ]
-        text = tokenizer.apply_chat_template(msgs, tokenize=False, add_generation_prompt=False)
-        enc = tokenizer(text, truncation=True, max_length=1024, padding="max_length")
-        enc["labels"] = list(enc["input_ids"])
+        full_msgs = prompt_msgs + [{"role": "assistant", "content": example["assistant"]}]
+        prompt_text = tokenizer.apply_chat_template(prompt_msgs, tokenize=False, add_generation_prompt=True)
+        full_text = tokenizer.apply_chat_template(full_msgs, tokenize=False, add_generation_prompt=False)
+
+        prompt_ids = tokenizer(prompt_text, truncation=True, max_length=1024)["input_ids"]
+        enc = tokenizer(full_text, truncation=True, max_length=1024, padding="max_length")
+        input_ids = enc["input_ids"]
+        attn_mask = enc["attention_mask"]
+
+        # Mask prompt tokens and padding tokens so loss focuses on the JSON verdict.
+        labels = [
+            tok_id if (i >= len(prompt_ids) and attn == 1) else -100
+            for i, (tok_id, attn) in enumerate(zip(input_ids, attn_mask))
+        ]
+        enc["labels"] = labels
         return enc
 
     train_ds = Dataset.from_list(train_sft).map(_tokenize, remove_columns=["system", "user", "assistant"])
@@ -153,12 +164,14 @@ def main() -> None:
         report_to="none",
     )
 
+    from transformers import default_data_collator
+
     trainer = Trainer(
         model=model,
         args=training_args,
         train_dataset=train_ds,
         eval_dataset=val_ds,
-        data_collator=DataCollatorForLanguageModeling(tokenizer=tokenizer, mlm=False),
+        data_collator=default_data_collator,
     )
     trainer.train()
     model.save_pretrained(str(args.output_dir))

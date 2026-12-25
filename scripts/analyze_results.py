@@ -26,7 +26,7 @@ def load_all_evals(eval_dir: Path) -> list[tuple[str, str, dict[str, Any]]]:
     for path in sorted(eval_dir.glob("eval_*.jsonl")):
         model_label = path.stem.removeprefix("eval_").replace("_", ":")
         rows = [json.loads(l) for l in path.read_text(encoding="utf-8").splitlines() if l.strip()]
-        for method in ("self_reflection", "ag4_prompted"):
+        for method in ("self_reflection", "ag4_prompted", "ag4_finetuned"):
             subset = [r for r in rows if r.get("method") == method]
             if subset:
                 results.append((model_label, method, compute_metrics(subset)))
