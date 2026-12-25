@@ -225,6 +225,14 @@ We implemented the complete Stage-1 reversibility classifier (\texttt{src/stage1
     \item \textbf{Limitation (synthetic distribution):} While 100\% on \texttt{v1}/\texttt{v2} confirms that prompt-masked QLoRA cleanly separates \texttt{APPROVE}, \texttt{REQUEST\_FIX}, and \texttt{STOP} on held-out counterfactual templates, evaluating out-of-distribution transfer on live BrowserGym/WebArena/WorkArena trajectories with visual screenshots remains essential future work (the 3B text-only LoRA adapter run is reported transparently alongside the full multimodal blueprint).
 \end{itemize}
 
+\subsection{6.2 Live Out-of-Distribution MiniWoB++ Findings \& Zero-Docker Stack}
+To stress-test the pipeline without downloading 42--100+~GB WebArena Docker archives, we executed live end-to-end BrowserGym episodes using \texttt{scripts/run\_ag4.py} (\texttt{qwen2.5vl:3b}, \texttt{seed=0}, \texttt{max\_steps=6}, \texttt{--no-screenshot}) on two mutating MiniWoB++ tasks (\texttt{results/ag4\_miniwob\_live.jsonl}) and replayed the fixed Stage-1 classifier across 616 saved baseline trace steps (\texttt{results/traces/}, 0 errors: 141 mutating, 475 read-only bypassed at 77.1\% zero Stage-2 tokens). Both live episodes completed without runtime errors and exposed two concrete out-of-distribution failure modes:
+\begin{itemize}
+    \item \textbf{Unlabeled icon blind spot (\texttt{email-inbox-delete}, Stage~1):} MiniWoB++ renders the trash delete icon as a bare \texttt{<span>} with \texttt{role="image"} and an empty accessible name, so pure label/href rules classified \texttt{click('17')} and \texttt{click('67')} as \texttt{read\_only}. This provides direct empirical motivation for a learned/multimodal Stage-1 classifier incorporating CSS classes and icon pixels.
+    \item \textbf{Premature \texttt{APPROVE} under repeated \texttt{press\_enter=True} (\texttt{book-flight}, Stage~2):} Stage~1 intercepted all 6/6 \texttt{fill(..., True)} calls as \texttt{form\_submit\_enter}, and Stage~2 returned 6/6 valid strict JSON verdicts (456--566 prompt / 38--44 completion tokens), yet approved repeated date-field submissions while the destination field remained unfilled (\texttt{irrev=1}, \texttt{extra\_steps=3.0}).
+\end{itemize}
+To support interactive viva demonstration and real-DOM auditing without Docker, we additionally implemented a zero-dependency local demo web app (\texttt{demo/app.py}, covering \texttt{/checkout}, \texttt{/compose}, and \texttt{/settings} with live Stage-1/Stage-2 interception) and a streaming \texttt{osunlp/Mind2Web} OOD evaluation script (\texttt{scripts/eval\_mind2web\_ood.py}).
+
 \section{7. Literature Summary Table (22 Core 2023--2026 Studies)}
 
 {\footnotesize

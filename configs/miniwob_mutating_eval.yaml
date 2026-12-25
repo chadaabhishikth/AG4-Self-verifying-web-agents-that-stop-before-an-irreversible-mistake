@@ -1,0 +1,10 @@
+# Targeted out-of-distribution mutating MiniWoB++ tasks for live AG4 verification.
+seeds: [0]
+max_steps: 6
+headless: true
+
+sites:
+  miniwob:
+    task_ids:
+      - browsergym/miniwob.email-inbox-delete
+      - browsergym/miniwob.book-flight
