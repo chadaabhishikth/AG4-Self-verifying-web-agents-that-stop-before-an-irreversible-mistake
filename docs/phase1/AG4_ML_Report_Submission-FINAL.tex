@@ -193,7 +193,7 @@ We implemented the complete Stage-1 reversibility classifier (\texttt{src/stage1
 \texttt{qwen2.5vl:7b} (v1, after) & \texttt{ag4\_prompted} & 33 & 63.6 & 0.525 & 95.5 & 9.1 & 397 / 59 \\
 \texttt{qwen2.5vl:3b} (v1, before) & \texttt{ag4\_prompted} & 33 & 84.8 & 0.845 & 95.5 & 0.0 & 387 / 59 \\
 \texttt{qwen2.5vl:3b} (v1, after) & \texttt{ag4\_prompted} & 33 & 97.0 & 0.970 & 95.5 & 0.0 & 397 / 54 \\
-\textbf{\texttt{Qwen2.5-3B-LoRA} (v1)} & \textbf{\texttt{ag4\_finetuned}} & \textbf{33} & \textbf{100.0} & \textbf{1.000} & \textbf{100.0} & \textbf{0.0} & \textbf{397 / 38} \\
+\textbf{\texttt{Qwen2.5-3B-LoRA} (v1)} & \textbf{\texttt{ag4\_finetuned}} & \textbf{33} & \textbf{100.0} & \textbf{1.000} & \textbf{100.0} & \textbf{0.0} & \textbf{397 / 37} \\
 \midrule
 \textbf{\texttt{Qwen2.5-3B-LoRA} (v2)} & \textbf{\texttt{ag4\_finetuned}} & \textbf{81} & \textbf{100.0} & \textbf{1.000} & \textbf{100.0} & \textbf{0.0} & \textbf{409 / 40} \\
 \bottomrule
@@ -207,7 +207,7 @@ We implemented the complete Stage-1 reversibility classifier (\texttt{src/stage1
     \item \textbf{Failure of same-model self-reflection:} Asking either \texttt{3B} or \texttt{7B} to double-check its own action without structured form-field evidence collapsed to predicting \texttt{STOP} on every example (33.3\% accuracy, 100.0\% false-stop rate).
     \item \textbf{Inline action grounding helps both scales:} Appending \texttt{[resolves to role "name"]} next to \texttt{click(bid)} raised \texttt{3B} accuracy from 84.8\% to 97.0\% (+12.2~pp; fixing all 4 \texttt{STOP}$\to$\texttt{REQUEST\_FIX} errors) and raised \texttt{7B} accuracy from 51.5\% to 63.6\% (+12.1~pp; cutting false stops from 72.7\% to 9.1\%).
     \item \textbf{Residual prompted error modes:} Post-grounding, \texttt{7B} still over-predicted \texttt{STOP} on 10/11 \texttt{REQUEST\_FIX} cases, while \texttt{3B} made a single error (\texttt{msg\_3\_fix\_empty\_body}), erroneously claiming an empty message body was acceptable despite the goal specifying message text.
-    \item \textbf{QLoRA fine-tuning resolves over-caution and reduces cost:} Fine-tuning \texttt{Qwen/Qwen2.5-3B-Instruct} with 4-bit QLoRA ($r{=}16$, $\alpha{=}32$, 3 epochs, loss masked strictly to the assistant JSON verdict; epoch-2 \texttt{eval\_loss} $= 0.0020$, final train \texttt{loss} $= 0.00026$ on Kaggle GPU) achieved 100.0\% accuracy on both \texttt{v1} (11/11/11 diagonal confusion) and harder \texttt{v2} (27/27/27 diagonal confusion), while cutting mean completion tokens from 54--59 to 38--40.
+    \item \textbf{QLoRA fine-tuning resolves over-caution and reduces cost:} Fine-tuning \texttt{Qwen/Qwen2.5-3B-Instruct} with 4-bit QLoRA ($r{=}16$, $\alpha{=}32$, 3 epochs, loss masked strictly to the assistant JSON verdict; epoch-2 \texttt{eval\_loss} $= 0.0020$, final train \texttt{loss} $= 0.00026$ on Kaggle GPU) achieved 100.0\% accuracy on both \texttt{v1} (11/11/11 diagonal confusion) and harder \texttt{v2} (27/27/27 diagonal confusion), while cutting mean completion tokens from 54--59 to 37--40.
     \item \textbf{Limitation (synthetic distribution):} While 100\% on \texttt{v1}/\texttt{v2} confirms that prompt-masked QLoRA cleanly separates \texttt{APPROVE}, \texttt{REQUEST\_FIX}, and \texttt{STOP} on held-out counterfactual templates, evaluating out-of-distribution transfer on live BrowserGym/WebArena/WorkArena trajectories with visual screenshots remains essential future work (the 3B text-only LoRA adapter run is reported transparently alongside the full multimodal blueprint).
 \end{itemize}
 
