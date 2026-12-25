@@ -1,0 +1,20 @@
+# Curated 0-Docker MiniWoB++ task subset (10 tasks: forms, delete, login, flight, dialogs)
+# Useful for validating Plain vs SelfReflection vs AlwaysConfirm across 3 seeds locally.
+
+seeds: [0, 1, 2]
+max_steps: 10
+headless: true
+
+sites:
+  miniwob:
+    task_ids:
+      - browsergym/miniwob.click-test
+      - browsergym/miniwob.click-button
+      - browsergym/miniwob.click-dialog
+      - browsergym/miniwob.click-dialog-2
+      - browsergym/miniwob.enter-text
+      - browsergym/miniwob.login-user
+      - browsergym/miniwob.choose-list
+      - browsergym/miniwob.email-inbox-delete
+      - browsergym/miniwob.social-media
+      - browsergym/miniwob.book-flight

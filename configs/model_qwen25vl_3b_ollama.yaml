@@ -1,0 +1,21 @@
+model:
+  provider: ollama
+  model_name: qwen2.5vl:3b
+  base_url: http://localhost:11434/v1
+  temperature: 0.0
+  vision_support: true
+  max_total_tokens: 4096
+  max_input_tokens: 3072
+  max_new_tokens: 512
+
+observations:
+  use_screenshot: true
+  use_ax_tree: true
+  use_html: false
+  use_som: false
+
+smoke_test:
+  env_id: browsergym/miniwob.click-test
+  seed: 0
+  max_steps: 5
+  headless: true

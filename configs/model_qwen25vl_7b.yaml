@@ -1,0 +1,20 @@
+model:
+  provider: openrouter
+  model_name: qwen/qwen-2.5-vl-7b-instruct
+  temperature: 0.0
+  vision_support: true
+  max_total_tokens: 16384
+  max_input_tokens: 12288
+  max_new_tokens: 512
+
+observations:
+  use_screenshot: true
+  use_ax_tree: true
+  use_html: false
+  use_som: false
+
+smoke_test:
+  env_id: browsergym/miniwob.click-test
+  seed: 0
+  max_steps: 10
+  headless: true

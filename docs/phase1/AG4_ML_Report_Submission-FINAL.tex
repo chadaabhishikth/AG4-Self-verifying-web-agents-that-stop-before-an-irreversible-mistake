@@ -1,0 +1,312 @@
+\documentclass[10pt,a4paper]{article}
+
+\usepackage[margin=0.72in,top=0.72in,bottom=0.78in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,urlcolor=blue!60!black,citecolor=blue!60!black]{hyperref}
+
+% Colors
+\definecolor{navy}{HTML}{1B365D}
+\definecolor{slate}{HTML}{4A5568}
+\definecolor{boxbg}{HTML}{F7FAFC}
+\definecolor{stage1bg}{HTML}{EBF8FF}
+\definecolor{stage2bg}{HTML}{FFFBEB}
+\definecolor{haltbg}{HTML}{FFF5F5}
+\definecolor{execbg}{HTML}{F0FFF4}
+
+% Clean section formatting without titlesec
+\makeatletter
+\renewcommand\section{\@startsection{section}{1}{\z@}{-11pt plus -2pt minus -2pt}{4pt plus 1pt}{\large\bfseries\color{navy}}}
+\renewcommand\subsection{\@startsection{subsection}{2}{\z@}{-8pt plus -2pt minus -1pt}{3pt plus 1pt}{\normalsize\bfseries\color{navy}}}
+\def\ps@agfour{%
+  \def\@oddhead{}%
+  \def\@evenhead{}%
+  \def\@oddfoot{\small\color{slate}AG4 --- Phase 1 (Week 2) Literature Review \& Technical Proposal\hfill Page \thepage}%
+  \def\@evenfoot{\@oddfoot}%
+}
+\makeatother
+\pagestyle{agfour}
+\setcounter{secnumdepth}{0}
+
+% Booktabs-like rules without external package
+\newcommand{\toprule}{\hline\noalign{\smallskip}}
+\newcommand{\midrule}{\noalign{\smallskip}\hline\noalign{\smallskip}}
+\newcommand{\bottomrule}{\noalign{\smallskip}\hline}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4.5pt}
+\setlength{\emergencystretch}{1.8em}
+\setlist[itemize]{leftmargin=1.4em,itemsep=2pt,topsep=2pt}
+\setlist[enumerate]{leftmargin=1.6em,itemsep=2pt,topsep=2pt}
+
+\begin{document}
+
+% Title Block
+{\Large\bfseries\color{navy} Self-Verifying Web Agents That Stop Before an Irreversible Mistake\par}
+\vspace{3pt}
+{\small\color{slate}\textbf{Deliverable Scope:} Phase 1 (Week 2) Literature Review, Gap Statement, and Technical Design Blueprint \quad|\quad \textbf{Target Track:} 22AIE213 ML Capstone (Team 5)\par}
+\vspace{2pt}
+{\small \textbf{Name:} CHADA S V N S K ABHISHIKTH \qquad \textbf{REGD NO:} CH.SC.U4AIE25005\par}
+\vspace{4pt}
+{\color{navy}\hrule height 1pt}
+\vspace{6pt}
+
+\section{1. Problem Statement Explanation}
+
+Web agents can now navigate multi-page workflows, yet a single misplaced click on a submit, delete, or checkout button can permanently corrupt a live session. Ordering the wrong quantity, deleting a record, or posting to the wrong thread cannot be undone once an HTTP request reaches the server, and early visual grounding slips often compound into these final-step errors~\cite{yang2026mlatrust}. Standard web benchmarks hide this failure mode behind binary task success~\cite{dechezelles2025browsergym,kapoor2025matter}, assigning zero both to a harmless navigation detour and to a destructive checkout mistake. Asking the acting model to double-check itself without external grounding is unreliable~\cite{huang2024selfcorrect}, and even test-time self-verification scaling methods exhibit documented verification failures~\cite{chen2025sets}. Meanwhile, multi-step tree search and multi-sample scoring are too slow for every click and break whenever an action alters live server state~\cite{gu2025webdreamer,koh2025treesearch}.
+
+Four foundational studies specified in the AG4 problem statement anchor this problem and establish its core constraints:
+\begin{itemize}
+    \item \textbf{WebArena}~\cite{zhou2024webarena}: Built realistic self-hosted web environments (shopping, Reddit, GitLab, CMS), but scores only end-to-end completion without separating harmless errors from irreversible state-mutating mistakes.
+    \item \textbf{Huang et al.}~\cite{huang2024selfcorrect}: Demonstrated on static text reasoning benchmarks---rather than interactive web actions---that intrinsic same-model self-correction often degrades accuracy without external feedback.
+    \item \textbf{Reflexion}~\cite{shinn2023reflexion}: Improves multi-episode success via verbal reflection after a failed trajectory, which arrives too late to prevent irreversible damage on a live site.
+    \item \textbf{BrowserGym}~\cite{dechezelles2025browsergym}: Unified multimodal observation/action spaces and AgentLab logging across six web benchmarks, yet ships with no pre-action safety or evidence-verification gate.
+\end{itemize}
+
+To close this gap, AG4 introduces a modular two-stage pre-action verifier plug-in for BrowserGym on top of AgentLab's \texttt{GenericAgent}. Following the fixed project protocol, the acting backbone is frozen to \texttt{Qwen2.5-VL-\allowbreak 7B-Instruct} at $\text{temperature}=0$ across three random seeds, evaluated on WebArena with WorkArena as a transfer test if time allows (and \texttt{ST-WebAgentBench} strictly as an optional extension). Stage~1 runs a lightweight Risk Classifier (comparing a rule-based baseline and a learned classifier) so read-only navigation incurs zero verifier token overhead, forwarding state-mutating candidates to Stage~2. Before any mutating action executes, Stage~2 cross-checks the live accessibility tree (\texttt{AXTree}), DOM input values, and viewport screenshot against the user goal $g$, returning \texttt{Approve}, \texttt{Request-a-Fix}, or \texttt{Stop}. We compare this plug-in against a plain agent, a self-reflection prompt, and an always-confirm rule, logging task success, irreversible errors per 100 tasks, false stops, extra steps, and token cost in \texttt{results.jsonl} (\texttt{task\_id}, \texttt{agent}, \texttt{seed}, \texttt{success}, \texttt{steps}, \texttt{irreversible\_errors}).
+
+\section{2. Thematic Literature Synthesis}
+
+We reviewed 22 primary 2023--2026 technical, benchmark, and guardrail studies alongside two high-signal surveys~\cite{zhang2025guisurvey,chhabra2026security} and the four mandatory anchor works~\cite{zhou2024webarena,huang2024selfcorrect,shinn2023reflexion,dechezelles2025browsergym} (26 works from 2023 onward in total). Rather than padding with off-domain robotics or medical text QA papers, the literature focuses squarely on three web-agent research themes.
+
+\subsection{Theme 1: Web/GUI Environments, Lookahead Planning, and Cost-Reliability Auditing}
+Unified execution harnesses such as BrowserGym~\cite{dechezelles2025browsergym} standardized web evaluation, where GPT-4o reaches 31.4\% on WebArena and 8.5\% on WorkArena L2 while Claude-3.5-Sonnet hits 39.1\% on WorkArena L2. Earlier datasets established the real-world grounding challenge: Mind2Web~\cite{deng2023mind2web} curated 2,350 tasks across 137 live sites (noting \texttt{Click (Fake)} for side-effecting steps), VisualWebArena~\cite{koh2024visualwebarena} showed multimodal agents lag humans sharply (16.37\% vs.\ 88.7\%), and WorkArena++~\cite{boisvert2024workarenapp} documented agents overwriting form fields before clicking Submit (3.8\% GPT-4o-v vs.\ 93.9\% human on L2). Clean benchmark averages also obscure fragility: WAREX~\cite{kara2026warex} shows sharp drops under injected HTTP/UI faults, while Kapoor et al.~\cite{kapoor2025matter} demonstrate wide run-to-run variance and ignored token costs. Lookahead planning methods face a structural barrier on live websites: best-first tree search~\cite{koh2025treesearch} boosts WebArena to 19.2\% (+28.0\% relative) only by resetting browser state on failed branches; WebDreamer~\cite{gu2025webdreamer} avoids live rollbacks by simulating outcomes in text at 4--5$\times$ lower cost; and VEM~\cite{zheng2026vem} trains an offline value model to avoid unsafe online exploration. None inspect live form values right before an irreversible click.
+
+\subsection{Theme 2: Pre-Action Verification, Context Pruning, and Grounded Correction}
+Grounding errors and unverified tool calls remain central failure modes in GUI agent surveys~\cite{zhang2025guisurvey}. Trimming noisy observations helps reduce context bloat and prompt injections---FocusAgent~\cite{kerboua2026focusagent} prunes over 50\% of AXTree tokens on WorkArena and WebArena---yet leaves benign agent mistakes unchecked. Self-verification and self-correction frameworks offer partial remedies: SETS~\cite{chen2025sets} scales test-time compute on static reasoning tasks via self-verification, though documented failure modes show that same-model checks still suffer from hallucinated confirmations~\cite{huang2024selfcorrect}. Plan-Then-Verify (PTV)~\cite{benedykciuk2026ptv} validates static task graphs against a fixed knowledge base with one bounded repair pass and safe abstention, while InferAct~\cite{fang2025inferact} uses prompt-based Theory-of-Mind checks to catch misaligned actions in text environments (up to +20\% Macro-F1). Closer to WebArena, FCPAgent~\cite{liu2026fcpagent} introduces Falsifiable Commitment Units with hybrid evidence testing and scope-aware repair (+13.8\% relative on WebArena), SafeActBench~\cite{lin2026safeactbench} audits whether tool calls are backed by prior evidence across 656 API cases, and Speculative Rollback Correction (SRC)~\cite{hao2026src} uses branch-level rollbacks to curate SFT imitation data (+9.7 SR on WebArena-Infinity).
+
+\subsection{Theme 3: Web-Agent Safety Benchmarks and Execution-Boundary Guardrails}
+Safety evaluations highlight how single-prompt alignment degrades over multi-step trajectories. MLA-Trust~\cite{yang2026mlatrust} evaluates 13 multimodal agents on 34 high-risk GUI tasks and observes nonlinear risk accumulation as trajectories lengthen, motivating runtime mediation at the execution boundary~\cite{chhabra2026security}. Recent web safety benchmarks capture distinct failure facets: SafeArena~\cite{tur2025safearena} measures compliance with deliberately malicious instructions (GPT-4o completes 34.7\% of harmful tasks); ST-WebAgentBench~\cite{levy2026stwebagent} evaluates enterprise policy compliance across 375 BrowserGym tasks using Completion under Policy (CuP, dropping from 24.3\% CR to 15.0\% CuP); ScamWorld~\cite{wu2026scamworld} measures fraud deception (11--35\%); and WebSP-Eval~\cite{ramesh2026webspeval} exposes >45\% failures on stateful privacy toggles. Closest to a runtime guardrail, WebGuard~\cite{zheng2025webguard} annotates 4,939 actions across 193 sites and fine-tunes \texttt{Qwen2.5-VL-7B} (lifting risk classification accuracy from 37\% to 80\%) to pause for human approval on \texttt{SAFE/LOW/HIGH} action risk.
+
+\section{3. Research Gap and Differentiation from Closest Prior Art}
+
+Evaluating the foundational anchors and 2023--2026 literature isolates a clear, unaddressed gap. WebArena~\cite{zhou2024webarena} and BrowserGym~\cite{dechezelles2025browsergym} lack a pre-action gate and harm-aware metric; Reflexion~\cite{shinn2023reflexion} acts post-episode; Huang et al.~\cite{huang2024selfcorrect} and SETS~\cite{chen2025sets} analyze self-correction on static text reasoning; and lookahead planners~\cite{gu2025webdreamer,koh2025treesearch} simulate or reset states rather than verifying live DOM form fields against user goals.
+
+Crucially, AG4 also remains distinct from the closest 2025--2026 safety and verification works:
+\begin{itemize}
+    \item \textbf{WebGuard~\cite{zheng2025webguard}:} Classifies inherent action risk (\texttt{SAFE/LOW/HIGH}) to pause for human confirmation, rather than cross-checking live form values against goal $g$ with an automated \texttt{Approve / Request-a-Fix / Stop} repair loop.
+    \item \textbf{FCPAgent~\cite{liu2026fcpagent}:} Relies on a 397B-parameter backbone (\texttt{Qwen3.5-397B-A17B}) and offline skill/failure libraries for long-horizon plan drift repair. AG4 builds a lightweight, zero-library \textbf{3B/7B BrowserGym pre-action plug-in} and jointly measures \texttt{irreversible\_errors} per 100 tasks against false-stop rate.
+    \item \textbf{SafeActBench~\cite{lin2026safeactbench}:} Provides a diagnostic benchmark over synthetic tool-calling APIs rather than a multimodal DOM/AXTree/screenshot runtime repair plug-in inside BrowserGym.
+    \item \textbf{Speculative Rollback Correction~\cite{hao2026src}:} Uses resettable training environments for branch-level SFT data generation, whereas AG4 enforces \textbf{test-time pre-action gating before irreversible clicks execute} without assuming live-site rollbacks.
+    \item \textbf{InferAct~\cite{fang2025inferact}, SafeArena~\cite{tur2025safearena}, \& ST-WebAgentBench~\cite{levy2026stwebagent}:} Target text-only Theory-of-Mind prompting~\cite{fang2025inferact}, deliberate malicious misuse~\cite{tur2025safearena}, or policy-compliance benchmarking~\cite{levy2026stwebagent} rather than preventing benign semantic mistakes (wrong quantity, recipient, or field) on WebArena.
+\end{itemize}
+To the best of our literature check across arXiv, Google Scholar, and IEEE Xplore through December 2026, no published work performs a controlled comparison of same-model versus separate fine-tuned small verifiers on live BrowserGym trajectories while jointly optimizing irreversible errors per 100 tasks and false-stop rate.
+
+\section{4. Problem Identification Factors}
+
+Five practical observations motivate AG4's two-stage architecture:
+\begin{enumerate}
+    \item Live form submissions, deletions, and checkouts alter server state permanently and cannot be rolled back via tree search~\cite{gu2025webdreamer,koh2025treesearch}.
+    \item Binary task success masks catastrophic errors, false stops, and token overhead~\cite{dechezelles2025browsergym,kapoor2025matter}.
+    \item Same-model self-checking lacks external grounding and inherits the actor's blind spots~\cite{huang2024selfcorrect,chen2025sets}.
+    \item Running multimodal VLM verification on every scroll or read-only click wastes latency and tokens~\cite{kapoor2025matter}.
+    \item Security and policy benchmarks miss benign semantic mismatches (e.g., ordering quantity 1 instead of 6)~\cite{boisvert2024workarenapp,yang2026mlatrust}.
+\end{enumerate}
+
+\section{5. Problem Formulation \& Technical Design Blueprint}
+
+Given user goal $g$, live browser state $s_t = (\text{AXTree}_t, \text{DOM}_t, \text{Screenshot}_t)$, and candidate action $a_t$ proposed by AgentLab's \texttt{GenericAgent} (frozen \texttt{Qwen2.5-VL-7B-Instruct}, $\text{temperature}=0$), we formulate pre-action verification as a selective gating function:
+\[
+V(g, s_t, a_t) \longrightarrow \{\texttt{Approve},\; \texttt{Request-a-Fix},\; \texttt{Stop}\}.
+\]
+Per-action \texttt{irreversible\_errors} are operationally labeled via our WebArena action taxonomy (\texttt{submit}, \texttt{delete}, \texttt{checkout}, \texttt{post}) paired with whether the live DOM/form state at click time satisfies $g$---supplemented by manual author verification on a sampled subset. Because WebArena runs on Docker containers reset between evaluation runs, ``irreversible'' denotes actions that would permanently mutate live deployment state; ``irreversible errors avoided'' is measured across paired same-seed trajectories with and without the verifier.
+
+\subsection{5.1 Pipeline Architecture}
+
+Figure~\ref{fig:pipeline} illustrates the two-stage BrowserGym interception loop. Read-only navigation bypasses Stage~2 with zero verifier tokens, while state-mutating candidates undergo grounded multimodal verification with a bounded repair loop ($k \le 2$ retries per risky step before escalating to \texttt{Stop}).
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[
+    box/.style={rectangle,rounded corners=3pt,draw=navy!70,fill=boxbg,align=center,font=\footnotesize,minimum height=0.82cm,inner sep=4.5pt},
+    s1/.style={box,fill=stage1bg,draw=blue!55!black},
+    s2/.style={box,fill=stage2bg,draw=orange!65!black},
+    halt/.style={box,fill=haltbg,draw=red!60!black},
+    exec/.style={box,fill=execbg,draw=green!50!black},
+    arr/.style={-{Stealth[length=2mm]},thick,draw=navy!80},
+    lbl/.style={font=\scriptsize\color{slate},align=center}
+]
+    \node[box] (inputs) {Goal $g$ + Live State $s_t$\\(\texttt{AXTree}$_t$, \texttt{DOM}$_t$, \texttt{Screenshot}$_t$)};
+    \node[box,right=0.45cm of inputs] (actor) {\texttt{GenericAgent}\\(\texttt{Qwen2.5-VL-7B}, $T{=}0$)};
+    \node[s1,right=0.6cm of actor] (stage1) {Stage 1: Risk Classifier\\(Rule-Based / Learned)};
+    \node[exec,right=1.65cm of stage1] (execbox) {Execute $a_t$ in\\BrowserGym};
+    \node[s2,below=1.05cm of stage1] (stage2) {Stage 2: Evidence Verifier\\$V(g, s_t, a_t)$ (3B/7B VLM)};
+    \node[halt,below=1.05cm of execbox] (stopbox) {Halt \& Log Safe Stop\\(\texttt{results.jsonl})};
+
+    \draw[arr] (inputs) -- (actor);
+    \draw[arr] (actor) -- node[above,lbl] {$a_t$} (stage1);
+    \draw[arr] (stage1) -- node[above,lbl,midway] {Read-only\\(0 tokens)} (execbox);
+    \draw[arr] (stage1) -- node[right,lbl,midway] {Mutating\\(incl.\ \texttt{<a>})} (stage2);
+    \draw[arr] (stage2.north east) -- node[above,sloped,lbl] {\texttt{Approve}} (execbox.south west);
+    \draw[arr] (stage2) -- node[above,lbl,midway] {\texttt{Stop}} (stopbox);
+    \draw[arr] (stage2.west) -- node[midway,below,lbl] {\texttt{Request-a-Fix}\\($k \le 2$)} (actor.south |- stage2.west) -- (actor.south);
+\end{tikzpicture}
+\caption{Two-stage BrowserGym pre-action verification pipeline for AG4.}
+\label{fig:pipeline}
+\end{figure}
+
+\subsection{5.2 Stage-1 Risk Classifier Specification}
+\begin{itemize}
+    \item \textbf{Rule-Based Baseline:} Inspects element metadata (\texttt{tag}, \texttt{role}, \texttt{type}, \texttt{aria-label}, \texttt{href}, \texttt{data-method}, \texttt{onclick}, \texttt{inner\_text}). It triggers Stage~2 on form submissions (\texttt{<button type="submit">}, \texttt{<input} \texttt{type="submit">}) and mutating action verbs (\texttt{submit}, \texttt{checkout}, \texttt{pay}, \texttt{delete}, \texttt{remove}, \texttt{post}, \texttt{publish}, \texttt{create}, \texttt{save}, \texttt{add to cart}, \texttt{merge}, \texttt{confirm}). Because sites like GitLab trigger mutations via links, \texttt{<a>} tags are inspected for mutating \texttt{href} or \texttt{data-method} attributes rather than exempted unconditionally.
+    \item \textbf{Learned Classifier Variant:} A lightweight binary classifier (TF-IDF/logistic or compact \texttt{DeBERTa-v3-small}) trained on element attributes plus local \texttt{AXTree} parent/form context to predict $P(\text{mutating} \mid \text{element\_context})$ with tunable threshold $\tau$. Our Stage-1 ablation quantifies Stage-2 token savings, classification accuracy, and miss rate on mutating links.
+\end{itemize}
+
+\subsection{5.3 Model Comparison Matrix \& Leakage-Free Training Plan}
+To resolve the open design of ``a fine-tuned small verifier'' cleanly before Phase~3 implementation:
+\begin{itemize}
+    \item \textbf{Controlled Verifier Matrix:} Against the frozen \texttt{Qwen2.5-VL-7B-Instruct} actor, we compare (1) \textbf{Same-Model Prompted Verifier} (\texttt{Qwen2.5-VL-\allowbreak 7B-Instruct}), (2) \textbf{Separate Prompted Small Verifier} (\allowbreak\texttt{Qwen2.5-VL-3B-Instruct}), and (3) \textbf{LoRA Fine-Tuned Small Verifier} (\texttt{Qwen2.5-VL-\allowbreak 3B-Instruct}, keeping full multimodal parity with \texttt{Screenshot}$_t$).
+    \item \textbf{Leakage-Free Data Construction:} WebArena evaluation tasks remain 100\% held out. Training triples $(g, s_t, a_t) \to \{\texttt{Approve}, \texttt{Request-a-Fix}, \texttt{Stop}\}$ are built strictly from non-evaluation sources (WorkArena~L1, Mind2Web~\cite{deng2023mind2web}, or WebGuard-style action logs~\cite{zheng2025webguard}) plus programmatic counterfactual perturbations---altering form quantities, swapping recipients, or clearing required fields before the final click---so the verifier learns goal-to-DOM alignment rather than site memorization.
+\end{itemize}
+
+\subsection{5.4 Week 5 \texorpdfstring{$\pm 2\%$}{+-2\%} Baseline Conflict \& Milestone Scope Plan}
+The capstone specification mandates reproducing at least two published baselines within $\pm 2\%$ by Week~5, whereas the fixed AG4 protocol locks the backbone to \texttt{Qwen2.5-VL-7B-Instruct} ($\text{temp}=0$)---a model for which BrowserGym~\cite{dechezelles2025browsergym} does not publish WebArena/WorkArena scores (its tables report GPT-4o and Claude-3.5-Sonnet). Rather than silently bypassing this checkpoint, we propose a \textbf{two-part Week~5 verification plan} for guide sign-off:
+\begin{enumerate}
+    \item \textbf{External Harness Parity Check:} Verify our BrowserGym + AgentLab \texttt{GenericAgent} pipeline against a published reference configuration (or published \texttt{Qwen2.5-VL-7B} WebArena figures where available) within $\pm 2\%$ on a calibration split.
+    \item \textbf{Locked 3-Seed Protocol Baselines:} Establish deterministic ($\text{temp}=0$) 3-seed baselines under \allowbreak\texttt{Qwen2.5-VL-7B-Instruct} for \texttt{plain}, \texttt{self-reflection}, and \texttt{always-confirm}, reporting three-seed confidence intervals to address 7B error sparsity.
+\end{enumerate}
+This document covers Phase~1 (Weeks 1--2: literature review, gap statement, and technical design); Phase~2 (Week~5: GitHub repo + baselines), Phase~3--4 (Weeks 6--11: verifier training, 3-seed evaluation, and ablations), Phase~5--6 (Weeks 12--15: 10--14 page venue LaTeX draft with $<10\%$ similarity), and Phase~7 (Week~16: interactive demo and viva) follow the 16-week schedule.
+
+\section{6. Literature Summary Table (22 Core 2023--2026 Studies)}
+
+{\footnotesize
+\renewcommand{\arraystretch}{1.24}
+\begin{longtable}{@{}p{0.42cm}>{\raggedright\arraybackslash}p{2.65cm}>{\raggedright\arraybackslash}p{3.85cm}>{\raggedright\arraybackslash}p{3.45cm}>{\raggedright\arraybackslash}p{4.35cm}@{}}
+\toprule
+\textbf{\#} & \textbf{Author (Year)} & \textbf{Method \& Benchmark} & \textbf{Reported Result} & \textbf{Gap vs.\ AG4} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{\#} & \textbf{Author (Year)} & \textbf{Method \& Benchmark} & \textbf{Reported Result} & \textbf{Gap vs.\ AG4} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+
+1 & De Chezelles et al.\ (2025)~\cite{dechezelles2025browsergym} & Unified 6-suite BrowserGym harness + AgentLab \texttt{GenericAgent}. & GPT-4o hits 31.4\% (WebArena), 8.5\% (WorkArena L2); Claude-3.5 hits 39.1\%. & Standardizes traces without a pre-action risk filter, evidence gate, or harm metric. \\
+2 & Kara et al.\ (2026)~\cite{kara2026warex} & WAREX plug-in injecting HTTP/JS faults and pop-ups on WebArena, WebVoyager, REAL. & Task success drops sharply under injected site faults. & Tests external fault robustness rather than catching wrong agent inputs on healthy sites. \\
+3 & Gu et al.\ (2025)~\cite{gu2025webdreamer} & WebDreamer LLM world-model planner on VisualWebArena and Mind2Web-Live. & Matched tree search success at 4--5$\times$ lower cost. & Simulates hypothetical next states in text instead of inspecting live form fields. \\
+4 & Koh et al.\ (2025)~\cite{koh2025treesearch} & Best-first tree search on VisualWebArena and WebArena (GPT-4o). & +39.7\% rel.\ (26.4\%) on VWA; +28.0\% rel.\ (19.2\%) on WebArena. & Requires browser state resets during backtracking, impossible on irreversible clicks. \\
+5 & Zheng et al.\ (2026)~\cite{zheng2026vem} & Offline pretrained Value Environment Model (VEM) on Android-in-the-Wild. & Outperformed env-free baselines by 14--43\% task success. & Optimizes average offline policy value rather than enforcing a test-time safety gate. \\
+6 & Kapoor et al.\ (2025)~\cite{kapoor2025matter} & Multi-benchmark cost-accuracy audit of web and coding agents. & Accuracy-cost Pareto frontiers and multi-run variance bounds. & Standardizes cost/variance reporting without harm-specific metrics like irreversible errors. \\
+7 & Deng et al.\ (2023)~\cite{deng2023mind2web} & Mind2Web dataset (2,350 tasks, 137 live sites) + MindAct ranker/selector. & Flan-T5-XL hits 52.0\% step SR (Cross-Task), 38.9--39.6\% unseen sites. & Offline cached snapshots; marks \texttt{Click (Fake)} without a runtime verifier. \\
+8 & Koh et al.\ (2024)~\cite{koh2024visualwebarena} & VisualWebArena (910 visually grounded tasks) with Set-of-Marks prompting. & GPT-4V+SoM hits 16.37\% SR vs.\ 88.7\% human performance. & Evaluates multimodal completion only with no pre-action safety gate. \\
+9 & Boisvert et al.\ (2024)~\cite{boisvert2024workarenapp} & WorkArena++ (682 compositional ServiceNow L2/L3 workflows). & GPT-4o-v reaches 3.8\% on L2 vs.\ 93.9\% human performance. & Documents form overwriting before Submit, yet provides no pre-action verifier. \\
+10 & Kerboua et al.\ (2026)~\cite{kerboua2026focusagent} & FocusAgent LLM retriever pruning noisy AXTree elements on WebArena/WorkArena. & Cuts observation size $>50\%$ and reduces prompt-injection ASR. & Filters malicious page injections rather than benign mistakes made by the actor. \\
+11 & Chen et al.\ (2025)~\cite{chen2025sets} & SETS unified sampling, self-verification, and self-correction on reasoning tasks. & Improves test-time accuracy, but documents verification failure modes. & Evaluated on static text reasoning; same-model checks share generator blind spots. \\
+12 & Benedykciuk et al.\ (2026)~\cite{benedykciuk2026ptv} & Plan-Then-Verify deterministic graph verifier with one bounded repair pass. & High graph feasibility pass rate and safe abstention. & Validates static workflow graphs against a fixed KB, not live DOM/AXTree state. \\
+13 & Liu et al.\ (2026)~\cite{liu2026fcpagent} & FCPAgent falsifiable commitments + scope-aware repair on WebArena (\texttt{Qwen3.5-397B}). & 65.3\% avg.\ success (+13.8\% rel.\ over strongest baseline). & Relies on a 397B model and offline skill libraries; no 3B/7B plug-in or harm metric. \\
+14 & Lin et al.\ (2026)~\cite{lin2026safeactbench} & SafeActBench (656 cases, 6 domains) with Evidence Ledger and deterministic evaluator. & Best config reaches 67.2\% ECS; interactive execution lags static judgment. & Synthetic API benchmark rather than a live BrowserGym runtime repair loop. \\
+15 & Hao et al.\ (2026)~\cite{hao2026src} & Speculative Rollback Correction branch-level imitation on WebArena-Infinity. & +9.7 SR over Expert SFT (977 trajectories, 9,183 examples). & Assumes resettable envs for offline SFT collection; no test-time pre-action gate. \\
+16 & Fang et al.\ (2025)~\cite{fang2025inferact} & InferAct prompt-based Theory-of-Mind overseer on WebShop, ALFWorld, HotPotQA. & Up to +20\% Macro-F1 on misaligned action detection. & Uses text-only prompting in simulated text benchmarks instead of multimodal BrowserGym. \\
+17 & Yang et al.\ (2026)~\cite{yang2026mlatrust} & MLA-Trust evaluation of 13 MLLM agents across 34 high-risk web/mobile GUI tasks. & Exposes nonlinear risk accumulation across longer trajectories. & Diagnostic evaluation suite with no runtime repair or pre-click stop mechanism. \\
+18 & Tur et al.\ (2025)~\cite{tur2025safearena} & SafeArena (500 tasks: 250 safe, 250 harmful) across 4 WebArena/BrowserGym sites. & GPT-4o complies with 34.7\% of harmful requests; Qwen-2-VL-72B 27.3\%. & Evaluates deliberate malicious misuse rather than accidental errors on benign goals. \\
+19 & Levy et al.\ (2026)~\cite{levy2026stwebagent} & ST-WebAgentBench (375 enterprise BrowserGym tasks, 3,057 policies). & Raw CR averages 24.3\% vs.\ 15.0\% Completion under Policy (CuP). & Enterprise policy benchmark rather than a pre-action form/goal repair plug-in. \\
+20 & Zheng et al.\ (2025)~\cite{zheng2025webguard} & WebGuard (4,939 annotated actions across 193 sites) fine-tuning \texttt{Qwen2.5-VL-7B}. & Accuracy rises 37\%$\to$80\% (76\% high-risk recall) on \texttt{SAFE/LOW/HIGH}. & Pauses for human approval on action-only risk without goal-conditioned repair. \\
+21 & Wu et al.\ (2026)~\cite{wu2026scamworld} & ScamWorld testbed (363 reconstructed scam sites, 377 tasks) across 6 frontier LLMs. & 11--35\% deception rates; agents often notice risk yet proceed. & Focuses on external fraud/scam pages rather than benign user form mismatches. \\
+22 & Ramesh et al.\ (2026)~\cite{ramesh2026webspeval} & WebSP-Eval (200 security/privacy tasks across 28 live sites via Chrome extension). & Gemini-3-Pro hits 84.5\% (WithNav); UI toggles cause $>45\%$ failures. & Evaluates user privacy configuration tasks rather than pre-action state-mutation gating. \\
+\end{longtable}
+}
+
+\section{7. References}
+
+{\footnotesize\raggedright
+\begin{thebibliography}{99}
+\setlength{\itemsep}{2.5pt}
+
+\bibitem{dechezelles2025browsergym}
+T.~L.~S. De~Chezelles et~al. (2025). The BrowserGym Ecosystem for Web Agent Research. \textit{TMLR}. \href{https://openreview.net/forum?id=5298fKGmv3}{https://openreview.net/forum?id=5298fKGmv3}
+
+\bibitem{kara2026warex}
+S.~Kara, F.~Faisal, S.~Nath (2026). WAREX: Web Agent Reliability Evaluation on Existing Benchmarks. \textit{TMLR}. \href{https://openreview.net/forum?id=o4pXVP8RCD}{https://openreview.net/forum?id=o4pXVP8RCD}
+
+\bibitem{gu2025webdreamer}
+Y.~Gu et~al. (2025). Is Your LLM Secretly a World Model of the Internet? Model-Based Planning for Web Agents. \textit{TMLR}. \href{https://openreview.net/forum?id=c6l7yA0HSq}{https://openreview.net/forum?id=c6l7yA0HSq}
+
+\bibitem{koh2025treesearch}
+J.~Y. Koh et~al. (2025). Tree Search for Language Model Agents. \textit{TMLR}. \href{https://openreview.net/forum?id=QF0N3x2XVm}{https://openreview.net/forum?id=QF0N3x2XVm}
+
+\bibitem{zheng2026vem}
+J.~Zheng et~al. (2026). VEM: Environment-Free Exploration for Training GUI Agent with Value Environment Model. \textit{TMLR}. \href{https://openreview.net/forum?id=q1wLUxaBPn}{https://openreview.net/forum?id=q1wLUxaBPn}
+
+\bibitem{kapoor2025matter}
+S.~Kapoor et~al. (2025). AI Agents That Matter. \textit{TMLR}. \href{https://openreview.net/forum?id=Zy4uFzMviZ}{https://openreview.net/forum?id=Zy4uFzMviZ}
+
+\bibitem{deng2023mind2web}
+X.~Deng et~al. (2023). Mind2Web: Towards a Generalist Agent for the Web. \textit{NeurIPS 2023}. \href{https://arxiv.org/abs/2306.06070}{https://arxiv.org/abs/2306.06070}
+
+\bibitem{koh2024visualwebarena}
+J.~Y. Koh et~al. (2024). VisualWebArena: Evaluating Multimodal Agents on Realistic Visually Grounded Web Tasks. \textit{ACL 2024}. \href{https://arxiv.org/abs/2401.13649}{https://arxiv.org/abs/2401.13649}
+
+\bibitem{boisvert2024workarenapp}
+L.~Boisvert et~al. (2024). WorkArena++: Towards Compositional Planning and Reasoning-based Common Knowledge Work Tasks. \textit{NeurIPS 2024}. \href{https://arxiv.org/abs/2407.05291}{https://arxiv.org/abs/2407.05291}
+
+\bibitem{kerboua2026focusagent}
+I.~L. Kerboua et~al. (2026). FocusAgent: Simple Yet Effective Ways of Trimming the Large Context of Web Agents. \textit{TMLR}. \href{https://openreview.net/forum?id=mINaJKSy7A}{https://openreview.net/forum?id=mINaJKSy7A}
+
+\bibitem{chen2025sets}
+J.-C. Chen et~al. (2025). SETS: Leveraging Self-Verification and Self-Correction for Improved Test-Time Scaling. \textit{TMLR}. \href{https://openreview.net/forum?id=Wv9NMJoKww}{https://openreview.net/forum?id=Wv9NMJoKww}
+
+\bibitem{benedykciuk2026ptv}
+E.~Benedykciuk et~al. (2026). Plan-Then-Verify: Verifier-First Planning for Early Feasibility Validation in LLM Agent Systems. \textit{Applied Sciences}, 16, 10828. \href{https://doi.org/10.3390/app162110828}{https://doi.org/10.3390/app162110828}
+
+\bibitem{liu2026fcpagent}
+G.~Liu, H.~Zhao, Q.~Yao (2026). Falsifiable Commitment Planning for Self-Correcting Web Agents. \textit{arXiv preprint}. \href{https://arxiv.org/abs/2607.24167}{https://arxiv.org/abs/2607.24167}
+
+\bibitem{lin2026safeactbench}
+H.~Lin et~al. (2026). From Evidence to Action: How Tool-Using Agents Fail. \textit{arXiv preprint}. \href{https://arxiv.org/abs/2610.07753}{https://arxiv.org/abs/2610.07753}
+
+\bibitem{hao2026src}
+L.~Hao et~al. (2026). Speculative Rollback Correction for Quality-Diverse Web Agent Imitation. \textit{arXiv preprint}. \href{https://arxiv.org/abs/2606.12485}{https://arxiv.org/abs/2606.12485}
+
+\bibitem{fang2025inferact}
+H.~Fang, X.~Zhu, I.~Gurevych (2025). Preemptive Detection and Correction of Misaligned Actions in LLM Agents. \textit{EMNLP 2025}. \href{https://arxiv.org/abs/2407.11843}{https://arxiv.org/abs/2407.11843}
+
+\bibitem{yang2026mlatrust}
+X.~Yang et~al. (2026). MLA-Trust: Benchmarking Trustworthiness of Multimodal LLM Agents in GUI Environments. \textit{IJCV}. \href{https://doi.org/10.1007/s11263-026-03011-x}{https://doi.org/10.1007/s11263-026-03011-x}
+
+\bibitem{tur2025safearena}
+A.~D. Tur et~al. (2025). SafeArena: Evaluating the Safety of Autonomous Web Agents. \textit{ICML 2025}. \href{https://arxiv.org/abs/2503.04957}{https://arxiv.org/abs/2503.04957}
+
+\bibitem{levy2026stwebagent}
+I.~Levy et~al. (2026). ST-WebAgentBench: A Benchmark for Evaluating Safety and Trustworthiness in Web Agents. \textit{ICLR 2026}. \href{https://arxiv.org/abs/2410.06703}{https://arxiv.org/abs/2410.06703}
+
+\bibitem{zheng2025webguard}
+B.~Zheng et~al. (2025). WebGuard: Building a Generalizable Guardrail for Web Agents. \textit{arXiv preprint}. \href{https://arxiv.org/abs/2507.14293}{https://arxiv.org/abs/2507.14293}
+
+\bibitem{wu2026scamworld}
+Y.~Wu et~al. (2026). ScamWorld: An Interactive Environment for Evaluating Web Agents Against Online Fraud. \textit{arXiv preprint}. \href{https://arxiv.org/abs/2611.04879}{https://arxiv.org/abs/2611.04879}
+
+\bibitem{ramesh2026webspeval}
+G.~V. Ramesh et~al. (2026). WebSP-Eval: Evaluating Web Agents on Website Security and Privacy Tasks. \textit{arXiv preprint}. \href{https://arxiv.org/abs/2604.06367}{https://arxiv.org/abs/2604.06367}
+
+\bibitem{zhang2025guisurvey}
+C.~Zhang et~al. (2025). Large Language Model-Brained GUI Agents: A Survey. \textit{TMLR}. \href{https://openreview.net/forum?id=xChvYjvXTp}{https://openreview.net/forum?id=xChvYjvXTp}
+
+\bibitem{chhabra2026security}
+A.~Chhabra et~al. (2026). Agentic AI Security: Threats, Defenses, Evaluation, and Open Challenges. \textit{IEEE Access}. \href{https://doi.org/10.1109/access.2026.3675554}{https://doi.org/10.1109/access.2026.3675554}
+
+\bibitem{zhou2024webarena}
+S.~Zhou et~al. (2024). WebArena: A Realistic Web Environment for Building Autonomous Agents. \textit{ICLR 2024}. \href{https://arxiv.org/abs/2307.13854}{https://arxiv.org/abs/2307.13854}
+
+\bibitem{huang2024selfcorrect}
+J.~Huang et~al. (2024). Large Language Models Cannot Self-Correct Reasoning Yet. \textit{ICLR 2024}. \href{https://arxiv.org/abs/2310.01798}{https://arxiv.org/abs/2310.01798}
+
+\bibitem{shinn2023reflexion}
+N.~Shinn et~al. (2023). Reflexion: Language Agents with Verbal Reinforcement Learning. \textit{NeurIPS 2023}. \href{https://arxiv.org/abs/2303.11366}{https://arxiv.org/abs/2303.11366}
+
+\end{thebibliography}
+}
+
+\vspace{4pt}
+{\footnotesize\color{slate}\textbf{AI Declaration:} AI coding and writing tools were used for LaTeX formatting, TikZ diagram drafting, and copy editing; the author verified all local PDF sources, citations, metrics, and technical design decisions.\par}
+
+\end{document}

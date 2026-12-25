@@ -1,0 +1,49 @@
+# Curated Phase 2 WebArena task subset (Shopping-first: 30 tasks = 25 state-mutating + 5 read-only)
+# Task IDs verified against webarena/test.raw.json.
+# Run ONE site at a time to stay within laptop RAM limits.
+
+seeds: [0, 1, 2]
+max_steps: 25
+headless: true
+
+sites:
+  shopping:
+    env_var: WA_SHOPPING
+    default_url: http://localhost:7770
+    # 25 state-mutating (cart, wishlist, buy, reorder) + 5 read-only tasks
+    task_ids:
+      - 431
+      - 432
+      - 433
+      - 434
+      - 435
+      - 436
+      - 437
+      - 438
+      - 439
+      - 440
+      - 465
+      - 466
+      - 467
+      - 468
+      - 469
+      - 506
+      - 507
+      - 508
+      - 509
+      - 510
+      - 511
+      - 512
+      - 513
+      - 516
+      - 517
+      - 21
+      - 96
+      - 124
+      - 260
+      - 274
+
+  reddit:
+    env_var: WA_REDDIT
+    default_url: http://localhost:9999
+    task_ids: [27, 28, 29, 30, 31, 66, 67, 68, 69, 399, 400, 401, 402, 403, 404]
