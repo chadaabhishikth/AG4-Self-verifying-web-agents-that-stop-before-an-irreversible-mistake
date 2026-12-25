@@ -1,0 +1,49 @@
+{
+  "dataset": "osunlp/Mind2Web",
+  "split": "train",
+  "tasks": 150,
+  "total_actions": 1218,
+  "mutating_flagged": 65,
+  "mutating_pct": 5.3,
+  "read_only_bypassed": 1153,
+  "readonly_bypass_pct": 94.7,
+  "domains_tasks": {
+    "Travel": 62,
+    "Shopping": 45,
+    "Entertainment": 43
+  },
+  "risk_categories": {
+    "submit_post": 37,
+    "cart_mutation": 14,
+    "purchase_checkout": 12,
+    "delete_destructive": 2
+  },
+  "matched_rules": {
+    "html_submit_input": 25,
+    "label_match:cart_mutation": 14,
+    "label_match:submit_post": 12,
+    "label_match:purchase_checkout": 12,
+    "label_match:delete_destructive": 2
+  },
+  "keyword_click_vs_stage1": {
+    "False|False": 1136,
+    "False|True": 31,
+    "True|False": 17,
+    "True|True": 34
+  },
+  "notable_true_positives": [
+    "budget: Pay Now (purchase_checkout)",
+    "underarmour: Add to Bag (cart_mutation)",
+    "kohls: Add to Cart (cart_mutation)",
+    "exploretock: Submit (submit_post)",
+    "enterprise: Submit (submit_post)"
+  ],
+  "notable_false_positives_search_forms": [
+    "exploretock: Update search (html_submit_input)",
+    "united: Find flights (html_submit_input)",
+    "kohls: submit-search (label_match:submit_post)"
+  ],
+  "notable_missed_action": [
+    "parking: <a> BOOK MONTHLY PARKING (default_reversible)"
+  ]
+}

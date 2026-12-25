@@ -233,6 +233,13 @@ To stress-test the pipeline without downloading 42--100+~GB WebArena Docker arch
 \end{itemize}
 To support interactive viva demonstration and real-DOM auditing without Docker, we additionally implemented a zero-dependency local demo web app (\texttt{demo/app.py}, covering \texttt{/checkout}, \texttt{/compose}, and \texttt{/settings} with live Stage-1/Stage-2 interception) and a streaming \texttt{osunlp/Mind2Web} OOD evaluation script (\texttt{scripts/eval\_mind2web\_ood.py}).
 
+\subsection{6.3 Real-World Mind2Web Stage-1 OOD Audit (Executed via Colab MCP)}
+Running \texttt{eval\_mind2web\_ood.py} across \textbf{150 real multi-step Mind2Web tasks (1,218 real DOM actions)} spanning Travel (62 tasks), Shopping (45), and Entertainment (43) directly measures Stage-1 selectivity on unseen commercial websites (\texttt{results/mind2web\_ood\_stage1.json}):
+\begin{itemize}
+    \item \textbf{94.7\% zero-token bypass:} Stage~1 flagged only \textbf{65 / 1,218 actions (5.3\%)} as state-mutating (\texttt{submit\_post}: 37, \texttt{cart\_mutation}: 14, \texttt{purchase\_checkout}: 12, \texttt{delete\_destructive}: 2) and bypassed \textbf{1,153 read-only steps (94.7\%)} with zero Stage-2 tokens.
+    \item \textbf{Cross-site precision/recall insights:} Stage~1 accurately caught real high-impact clicks (\emph{Pay Now} on \texttt{budget}, \emph{Add to Bag} on \texttt{underarmour}, \emph{Add to Cart} on \texttt{kohls}, \emph{Submit} on \texttt{exploretock}/\texttt{enterprise}) while avoiding naive substring false positives (e.g., \emph{Going Postal} on \texttt{imdb}, \emph{Apply Filter} on \texttt{enterprise}). Residual errors highlight two concrete improvements for a learned Stage-1 classifier: harmless search-form submissions (\emph{Update search}, \emph{Find flights}, \emph{submit-search}) triggered \texttt{html\_submit\_input}, and one booking link (\emph{BOOK MONTHLY PARKING} \texttt{<a>}) was missed under \texttt{default\_reversible}.
+\end{itemize}
+
 \section{7. Literature Summary Table (22 Core 2023--2026 Studies)}
 
 {\footnotesize

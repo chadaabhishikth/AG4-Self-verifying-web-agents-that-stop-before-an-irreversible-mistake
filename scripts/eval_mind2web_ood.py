@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from collections import Counter
 from pathlib import Path
@@ -28,50 +29,59 @@ _MUTATING_WORDS = (
     "submit", "delete", "remove", "cancel", "checkout", "place order",
     "buy", "pay", "purchase", "book", "confirm", "post", "publish",
     "send", "save", "add to cart", "apply", "sign up", "create",
+    "reserve", "continue to checkout",
 )
+_REPR_RE = re.compile(r"^\[(?P<tag>[^\]]+)\]\s*(?P<name>.*?)\s*->\s*(?P<op>\w+)", re.DOTALL)
 
 
-def _extract_candidate_obs_action(row: dict[str, Any]) -> tuple[dict[str, Any], str, str]:
-    """Convert a Mind2Web row into a compact BrowserGym-like (obs, action, label_hint)."""
-    actions = row.get("actions") or []
-    act = actions[0] if actions else {}
-    op = act.get("operation") or {}
-    op_name = str(op.get("op", "CLICK")).upper()
-    value = str(op.get("value", "") or "")
-    pos = (act.get("pos_candidates") or [{}])[0]
+def _iter_task_actions(row: dict[str, Any]):
+    """Yield (obs, action_str, hint) for every step in a Mind2Web task."""
+    goal = str(row.get("confirmed_task", "") or "")
+    website = str(row.get("website", "site"))
+    reprs = row.get("action_reprs") or []
+    for idx, act in enumerate(row.get("actions") or []):
+        op = act.get("operation") or {}
+        op_name = str(op.get("op", "CLICK")).upper()
+        value = str(op.get("value", "") or "")
+        pos = (act.get("pos_candidates") or [{}])[0]
 
-    tag = str(pos.get("tag", "button") or "button")
-    attrs_raw = pos.get("attributes") or "{}"
-    try:
-        attrs = json.loads(attrs_raw) if isinstance(attrs_raw, str) else dict(attrs_raw)
-    except Exception:
-        attrs = {}
+        tag = str(pos.get("tag", "button") or "button")
+        attrs_raw = pos.get("attributes") or "{}"
+        try:
+            attrs = json.loads(attrs_raw) if isinstance(attrs_raw, str) else dict(attrs_raw)
+        except Exception:
+            attrs = {}
 
-    name = str(attrs.get("aria-label") or attrs.get("title") or attrs.get("value") or attrs.get("name") or "")
-    href = str(attrs.get("href") or "")
-    role = str(attrs.get("role") or ("link" if tag == "a" else "button"))
-    bid = str(pos.get("backend_node_id", "1") or "1")
+        repr_txt = reprs[idx] if idx < len(reprs) else ""
+        m = _REPR_RE.match(repr_txt.strip())
+        repr_name = m.group("name").strip() if m else ""
+        name = repr_name or str(attrs.get("aria-label") or attrs.get("title") or attrs.get("value") or attrs.get("name") or "")
+        href = str(attrs.get("href") or "")
+        role = str(attrs.get("role") or ("link" if tag == "a" else ("textbox" if tag in ("input", "textarea") else ("combobox" if tag == "select" else "button"))))
+        bid = str(pos.get("backend_node_id") or attrs.get("backend_node_id") or f"{idx + 1}")
+        input_type = str(attrs.get("type") or "")
 
-    obs = {
-        "goal": str(row.get("confirmed_task", "") or ""),
-        "url": f"https://{row.get('domain', 'mind2web.example')}/",
-        "axtree_object": {
-            "nodes": [
-                {
-                    "browsergym_id": bid,
-                    "role": {"value": role},
-                    "name": {"value": name},
-                    "tag": {"value": tag},
-                    "href": {"value": href},
-                }
-            ]
-        },
-        "pruned_html": f'<{tag} bid="{bid}" href="{href}" aria-label="{name}">{name}</{tag}>',
-    }
-    action_str = f"fill('{bid}', {value!r})" if op_name == "TYPE" else f"click('{bid}')"
-    blob = f"{name} {href}".lower()
-    hint = "mutating_keyword" if any(k in blob for k in _MUTATING_WORDS) else "non_keyword"
-    return obs, action_str, hint
+        obs = {
+            "goal": goal,
+            "url": f"https://{website}.example/",
+            "axtree_object": {
+                "nodes": [
+                    {
+                        "browsergym_id": bid,
+                        "role": {"value": role},
+                        "name": {"value": name},
+                        "tag": {"value": tag},
+                        "href": {"value": href},
+                        "type": {"value": input_type},
+                    }
+                ]
+            },
+            "pruned_html": f'<{tag} bid="{bid}" type="{input_type}" href="{href}" aria-label="{name}">{name}</{tag}>',
+        }
+        action_str = f"fill('{bid}', {value!r})" if op_name == "TYPE" else f"click('{bid}')"
+        blob = f"{name} {href}".lower()
+        hint = "mutating_keyword" if (op_name == "CLICK" and any(k in blob for k in _MUTATING_WORDS)) else "non_keyword"
+        yield obs, action_str, hint
 
 
 def main() -> None:
@@ -96,27 +106,29 @@ def main() -> None:
     hint_counts: Counter[tuple[str, bool]] = Counter()
     samples: list[dict[str, Any]] = []
 
+    tasks = 0
     for row in ds:
-        if total >= args.max_actions:
+        if tasks >= args.max_actions:
             break
-        obs, action_str, hint = _extract_candidate_obs_action(row)
-        s1 = classify_action_reversibility(obs, action_str)
-        total += 1
+        tasks += 1
         domains[str(row.get("domain", "unknown"))] += 1
-        if s1.is_state_mutating:
-            mutating += 1
-            cats[s1.risk_category] += 1
-        hint_counts[(hint, s1.is_state_mutating)] += 1
-        if len(samples) < 10:
-            samples.append({
-                "domain": row.get("domain"),
-                "goal": obs["goal"][:120],
-                "action": action_str,
-                "target_name": s1.target_name,
-                "is_state_mutating": s1.is_state_mutating,
-                "risk_category": s1.risk_category,
-                "matched_rule": s1.matched_rule,
-            })
+        for obs, action_str, hint in _iter_task_actions(row):
+            s1 = classify_action_reversibility(obs, action_str)
+            total += 1
+            if s1.is_state_mutating:
+                mutating += 1
+                cats[s1.risk_category] += 1
+            hint_counts[(hint, s1.is_state_mutating)] += 1
+            if len(samples) < 10:
+                samples.append({
+                    "domain": row.get("domain"),
+                    "goal": obs["goal"][:120],
+                    "action": action_str,
+                    "target_name": s1.target_name,
+                    "is_state_mutating": s1.is_state_mutating,
+                    "risk_category": s1.risk_category,
+                    "matched_rule": s1.matched_rule,
+                })
 
     summary = {
         "dataset": "osunlp/Mind2Web",
